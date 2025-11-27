@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TeleChat - Real-Time Messaging</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Telegram-style Settings Panel */
+        .settings-panel {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 85%;
+            height: 100%;
+            background-color: var(--bg-color, #ffffff);
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            transition: right 0.3s ease;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .settings-panel.active {
+            right: 0;
+        }
+
+        .settings-header {
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            background-color: var(--header-bg, #f0f0f0);
+            border-bottom: 1px solid var(--border-color, #e0e0e0);
+        }
+
+        .settings-back {
+            background: none;
+            border: none;
+            font-size: 1.2em;
+            margin-right: 15px;
+            cursor: pointer;
+            color: var(--primary-color, #0088cc);
+        }
+
+        .settings-title {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .settings-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 20px;
+        }
+
+        .account-info {
+            text-align: center;
+            padding: 20px 15px;
+            background-color: var(--header-bg, #f0f0f0);
+            border-bottom: 1px solid var(--border-color, #e0e0e0);
+        }
+
+        .avatar-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background-color: var(--primary-color, #0088cc);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 2em;
+            font-weight: bold;
+            margin: 0 auto 15px;
+        }
+
+        .account-name {
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-bottom: 5px;
+        }
+
+        .account-status {
+            color: var(--muted-color, #666);
+            font-size: 0.9em;
+        }
+
+        .settings-section {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color, #e0e0e0);
+        }
+
+        .settings-section-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: var(--primary-color, #0088cc);
+            font-size: 0.9em;
+            text-transform: uppercase;
+        }
+
+        .settings-item {
+            padding: 12px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .settings-item:hover {
+            background-color: var(--hover-color, #f5f5f5);
+        }
+
+        .settings-item-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .settings-item-title {
+            font-weight: 500;
+        }
+
+        .settings-item-desc {
+            font-size: 0.8em;
+            color: var(--muted-color, #666);
+            margin-top: 4px;
+        }
+
+        .settings-item-value {
+            color: var(--muted-color, #666);
+            margin-right: 10px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: var(--primary-color, #0088cc);
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+
+        .settings-icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-item-content {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        /* Dark mode styles */
+        body.dark-mode {
+            --bg-color: #1e1e1e;
+            --header-bg: #2d2d2d;
+            --text-color: #e0e0e0;
+            --muted-color: #a0a0a0;
+            --border-color: #3d3d3d;
+            --hover-color: #3d3d3d;
+        }
+
+        /* Overlay for settings */
+        .settings-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 999;
+            display: none;
+        }
+
+        .settings-overlay.active {
+            display: block;
+        }
+
+        .settings-button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--text-color, #333);
+            font-size: 1.2em;
+            padding: 5px;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Auth Section -->
+    <div class="auth-container" id="auth-container">
+        <div class="auth-box" id="login-box">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-paper-plane"></i></div>
+                <h1>TeleChat</h1>
+                <p>Connect with friends in real-time</p>
+            </div>
+            <form id="login-form">
+                <div class="form-group">
+                    <input type="text" id="login-username" placeholder="Username" required>
+                </div>
+                <div class="form-group">
+                    <input type="password" id="login-password" placeholder="Password" required>
+                </div>
+                <button type="submit" class="auth-btn">Sign In</button>
+                <div class="switch-auth">
+                    Don't have an account? <a id="switch-to-signup">Sign Up</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="auth-box" id="signup-box" style="display: none;">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-paper-plane"></i></div>
+                <h1>Join TeleChat</h1>
+                <p>Create your account</p>
+            </div>
+            <form id="signup-form">
+                <div class="form-group">
+                    <input type="text" id="signup-username" placeholder="Username" required>
+                </div>
+                <div class="form-group">
+                    <input type="password" id="signup-password" placeholder="Password" required>
+                </div>
+                <div class="form-group">
+                    <input type="text" id="signup-display-name" placeholder="Display Name" required>
+                </div>
+                <button type="submit" class="auth-btn">Create Account</button>
+                <div class="switch-auth">
+                    Already have an account? <a id="switch-to-login">Sign In</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Chat App -->
+    <div class="chat-app" id="chat-app">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="user-info">
+                    <div class="avatar" id="current-user-avatar">U</div>
+                    <div class="user-details">
+                        <div class="user-name" id="current-user-name">User</div>
+                        <div class="user-status">Online</div>
+                    </div>
+                </div>
+                <div class="sidebar-actions">
+                    <button class="settings-button" id="open-settings" title="Settings">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <i class="fas fa-sign-out-alt" id="logout-btn" title="Logout"></i>
+                </div>
+            </div>
+
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Search conversations..." id="search-input">
+            </div>
+
+            <div class="chat-list">
+                <div class="section-title">Conversations</div>
+                <div id="conversations-list"></div>
+                
+                <div class="section-title">Online Users</div>
+                <div id="online-users-list"></div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area">
+            <div class="chat-header">
+                <div class="chat-partner">
+                    <div class="avatar" id="active-chat-avatar">T</div>
+                    <div class="partner-info">
+                        <div class="partner-name" id="active-chat-name">TeleChat</div>
+                        <div class="partner-status" id="active-chat-status">Select a conversation to start chatting</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="messages-container" id="messages-container">
+                <div class="welcome-message">
+                    <i class="fas fa-comments"></i>
+                    <h3>Welcome to TeleChat</h3>
+                    <p>Select a conversation from the sidebar to start messaging</p>
+                </div>
+            </div>
+
+            <div class="message-input-container">
+                <div class="message-input">
+                    <input type="text" placeholder="Type a message..." id="message-input" disabled>
+                    <button id="send-btn" disabled>
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-overlay" class="settings-overlay"></div>
+
+    <!-- Settings Panel -->
+    <div id="settings-panel" class="settings-panel">
+        <div class="settings-header">
+            <button id="close-settings" class="settings-back">←</button>
+            <div class="settings-title">Settings</div>
+        </div>
+        
+        <div class="settings-content">
+            <div class="account-info">
+                <div class="avatar-large" id="settings-user-avatar">U</div>
+                <div id="settings-user-name" class="account-name">User</div>
+                <div id="settings-user-status" class="account-status">Online</div>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-section-title">Settings</div>
+                
+                <div class="settings-item" data-page="edit-profile">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">👤</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Edit Profile</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item" data-page="notifications">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">🔔</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Notifications</div>
+                            <div class="settings-item-desc">Message notifications, group notifications</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item" data-page="privacy">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">🔒</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Privacy and Security</div>
+                            <div class="settings-item-desc">Blocked users, passcode</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item" data-page="chats">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">💬</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Chat Settings</div>
+                            <div class="settings-item-desc">Theme, chat background</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-section-title">General</div>
+                
+                <div class="settings-item" data-page="language">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">🌐</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Language</div>
+                            <div class="settings-item-desc">English</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item" data-page="storage">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">💾</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Storage Usage</div>
+                            <div class="settings-item-desc">1.2 GB</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">🌙</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Dark Mode</div>
+                        </div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="dark-mode-toggle">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                
+                <div class="settings-item">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">📢</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Notifications</div>
+                        </div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="notifications-toggle" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-section-title">Support</div>
+                
+                <div class="settings-item" data-page="help">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">❓</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">Ask a Question</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+                
+                <div class="settings-item" data-page="faq">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">📚</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">TeleChat FAQ</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+            </div>
+            
+            <div class="settings-section">
+                <div class="settings-item" data-page="about">
+                    <div class="settings-item-content">
+                        <div class="settings-icon">ℹ️</div>
+                        <div class="settings-item-info">
+                            <div class="settings-item-title">About TeleChat</div>
+                            <div class="settings-item-desc">Version 1.0.0</div>
+                        </div>
+                    </div>
+                    <div class="settings-item-value">→</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/utils.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/chat.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // Settings functionality for Telegram-like interface
+        document.addEventListener('DOMContentLoaded', function() {
+            const settingsPanel = document.getElementById('settings-panel');
+            const settingsOverlay = document.getElementById('settings-overlay');
+            const openSettingsBtn = document.getElementById('open-settings');
+            const closeSettingsBtn = document.getElementById('close-settings');
+            const darkModeToggle = document.getElementById('dark-mode-toggle');
+            const notificationsToggle = document.getElementById('notifications-toggle');
+            
+            // Open settings
+            openSettingsBtn.addEventListener('click', function() {
+                settingsPanel.classList.add('active');
+                settingsOverlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+                
+                // Update user info in settings
+                const currentUserName = document.getElementById('current-user-name').textContent;
+                const currentUserAvatar = document.getElementById('current-user-avatar').textContent;
+                
+                document.getElementById('settings-user-name').textContent = currentUserName;
+                document.getElementById('settings-user-avatar').textContent = currentUserAvatar;
+            });
+            
+            // Close settings
+            closeSettingsBtn.addEventListener('click', closeSettings);
+            settingsOverlay.addEventListener('click', closeSettings);
+            
+            function closeSettings() {
+                settingsPanel.classList.remove('active');
+                settingsOverlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+            
+            // Dark mode toggle
+            darkModeToggle.addEventListener('change', function(e) {
+                if (e.target.checked) {
+                    document.body.classList.add('dark-mode');
+                } else {
+                    document.body.classList.remove('dark-mode');
+                }
+                localStorage.setItem('darkMode', e.target.checked);
+            });
+            
+            // Notification toggle
+            notificationsToggle.addEventListener('change', function(e) {
+                localStorage.setItem('notifications', e.target.checked);
+                // In a real app, you would update notification settings with the backend
+            });
+            
+            // Settings item clicks
+            document.querySelectorAll('.settings-item[data-page]').forEach(item => {
+                item.addEventListener('click', function() {
+                    const page = this.getAttribute('data-page');
+                    // In a real app, this would navigate to different settings pages
+                    alert(`Opening ${page} settings...`);
+                });
+            });
+            
+            // Load saved settings
+            function loadSettings() {
+                // Dark mode
+                const darkMode = localStorage.getItem('darkMode') === 'true';
+                darkModeToggle.checked = darkMode;
+                if (darkMode) {
+                    document.body.classList.add('dark-mode');
+                }
+                
+                // Notifications
+                const notifications = localStorage.getItem('notifications') !== 'false'; // default to true
+                notificationsToggle.checked = notifications;
+            }
+            
+            loadSettings();
+            
+            // Make settings manager available globally
+            window.settingsManager = {
+                openSettings: function() {
+                    openSettingsBtn.click();
+                },
+                closeSettings: closeSettings
+            };
+        });
+    </script>
+</body>
+</html>
